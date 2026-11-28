@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,9 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.ceil
 
 /**
@@ -170,3 +176,60 @@ fun EndfieldBackgroundGrid(modifier: Modifier = Modifier, cellSizeDp: Float = 24
         },
     )
 }
+
+/**
+ * 底部导航栏——不用 Material3 原生 NavigationBar 那套大圆角胶囊指示器，和终末地的硬朗
+ * 切角风格冲突。改成：顶部 1dp 细线分割，每个 Tab 选中时顶部有一条 2dp 高的强调色矩形
+ * 指示条 + 强调色图标/文字 + 极低透明度的矩形高亮底色；未选中态只有图标+文字（灰度）。
+ * 文字统一单行不换行，保持精密仪器感。
+ */
+@Composable
+fun EndfieldBottomBar(
+    items: List<EndfieldBottomBarItem>,
+    selectedRoute: String?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val theme = LocalSchoolHelpTheme.current
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderStrong))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(theme.surfaceContainer)
+                .navigationBarsPadding(),
+        ) {
+            items.forEach { item ->
+                val selected = item.route == selectedRoute
+                val tint = if (selected) theme.accentPrimary else theme.textSecondary
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = { onSelect(item.route) })
+                        .background(if (selected) theme.accentPrimary.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent)
+                        .padding(top = 2.dp, bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier
+                            .width(24.dp)
+                            .height(2.dp)
+                            .background(if (selected) theme.accentPrimary else androidx.compose.ui.graphics.Color.Transparent),
+                    )
+                    Icon(item.icon, contentDescription = item.label, tint = tint, modifier = Modifier.padding(top = 4.dp))
+                    Text(
+                        item.label,
+                        style = SchoolHelpType.headerLabelEn.let { it.copy(fontSize = 11.sp, letterSpacing = 0.sp) },
+                        color = tint,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+data class EndfieldBottomBarItem(val route: String, val label: String, val icon: ImageVector)
