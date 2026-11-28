@@ -42,13 +42,6 @@ import com.schoolhelp.app.core.designsystem.ThemeRegistry
 import androidx.compose.ui.unit.dp
 import com.schoolhelp.app.core.designsystem.SchoolHelpButton
 import com.schoolhelp.app.core.designsystem.SectionHeader
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
-
-private val DATE_FORMAT = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).apply {
-    timeZone = TimeZone.getDefault()
-}
 
 /**
  * 设置页——账号体系已移除，这里是唯一的可配置项入口。
@@ -70,16 +63,11 @@ fun SettingsScreen(
     val threshold by viewModel.lowBalanceThreshold.collectAsState()
     val darkModeConfig by viewModel.darkModeConfig.collectAsState()
     val themeId by viewModel.themeId.collectAsState()
-    val semesterStartMillis by viewModel.semesterStartMillis.collectAsState()
 
     var buildingId by remember(dormConfig) { mutableStateOf(dormConfig.buildingId) }
     var buildingName by remember(dormConfig) { mutableStateOf(dormConfig.buildingName) }
     var roomId by remember(dormConfig) { mutableStateOf(dormConfig.roomId) }
     var thresholdText by remember(threshold) { mutableStateOf(threshold.toString()) }
-    var semesterStartText by remember(semesterStartMillis) {
-        mutableStateOf(semesterStartMillis?.let { DATE_FORMAT.format(it) } ?: "")
-    }
-    var semesterError by remember { mutableStateOf<String?>(null) }
     var buildingDropdownExpanded by remember { mutableStateOf(false) }
     var dormSaveMessage by remember { mutableStateOf<String?>(null) }
 
@@ -124,31 +112,9 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 8.dp),
         )
 
-        Text("课程表 · 学期设置", modifier = Modifier.padding(top = 24.dp))
-        OutlinedTextField(
-            semesterStartText,
-            { semesterStartText = it },
-            label = { Text("学期第一周的周一日期（yyyy-MM-dd）") },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-        semesterError?.let { Text(it, modifier = Modifier.padding(top = 4.dp)) }
-        SchoolHelpButton(
-            text = "保存学期设置",
-            primary = false,
-            onClick = {
-                try {
-                    val millis = DATE_FORMAT.parse(semesterStartText)?.time
-                    if (millis == null) {
-                        semesterError = "日期格式不对，请用 yyyy-MM-dd"
-                    } else {
-                        viewModel.setSemesterStart(millis)
-                        semesterError = null
-                    }
-                } catch (e: Exception) {
-                    semesterError = "日期格式不对，请用 yyyy-MM-dd"
-                }
-            },
-            modifier = Modifier.padding(top = 8.dp),
+        Text(
+            "学期开始日期已经挪到课程表页——每套课表分组可以各自设置自己的学期开始日。",
+            modifier = Modifier.padding(top = 24.dp),
         )
 
         Text("电费查询 · 宿舍配置", modifier = Modifier.padding(top = 24.dp))
@@ -219,6 +185,7 @@ fun SettingsScreen(
             "校园卡余额查询暂未接入真实接口，等接口信息确认后再开放。",
             modifier = Modifier.padding(top = 24.dp, bottom = 32.dp),
         )
+
     }
 }
 

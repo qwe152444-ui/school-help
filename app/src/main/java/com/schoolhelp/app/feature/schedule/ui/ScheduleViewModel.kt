@@ -4,16 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.schoolhelp.app.feature.schedule.data.CourseEntity
 import com.schoolhelp.app.feature.schedule.data.CourseSource
+import com.schoolhelp.app.feature.schedule.data.ScheduleGroupEntity
+import com.schoolhelp.app.feature.schedule.data.ScheduleGroupRepository
 import com.schoolhelp.app.feature.schedule.data.ScheduleIcsCodec
 import com.schoolhelp.app.feature.schedule.data.ScheduleJsonCodec
 import com.schoolhelp.app.feature.schedule.data.ScheduleRepository
-import com.schoolhelp.app.feature.schedule.data.SemesterConfigRepository
 import com.schoolhelp.app.feature.schedule.data.WeekCalculator
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -24,32 +27,46 @@ data class JsonImportSummary(
 )
 
 data class ScheduleUiState(
+    val groups: List<ScheduleGroupEntity> = emptyList(),
+    val activeGroupId: Long = 0L,
     val courses: List<CourseEntity> = emptyList(),
-    val semesterStartMillis: Long? = null,
     /** 相对"真实当前周"的偏移量，0 = 本周，由左右切换周次按钮调整。 */
     val weekOffset: Int = 0,
 ) {
+    val activeGroup: ScheduleGroupEntity? get() = groups.firstOrNull { it.id == activeGroupId }
+
     /** 真实的"今天"所在周次；没配置学期开始日期时统一按第 1 周处理。 */
     fun realCurrentWeek(nowMillis: Long): Int =
-        semesterStartMillis?.let { WeekCalculator.computeWeekNumber(it, nowMillis) } ?: 1
+        activeGroup?.semesterStartMillis?.let { WeekCalculator.computeWeekNumber(it, nowMillis) } ?: 1
 
     fun displayedWeek(nowMillis: Long): Int = (realCurrentWeek(nowMillis) + weekOffset).coerceAtLeast(1)
+
+    /** 至少保留一个分组——只有大于 1 个分组时才允许删除。 */
+    val canDeleteActiveGroup: Boolean get() = groups.size > 1
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ScheduleViewModel(
     private val repository: ScheduleRepository,
-    private val semesterConfigRepository: SemesterConfigRepository,
+    private val groupRepository: ScheduleGroupRepository,
 ) : ViewModel() {
 
     private val _weekOffset = MutableStateFlow(0)
 
+    private val activeGroupId: StateFlow<Long> = groupRepository.observeActiveGroupId()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
     val uiState: StateFlow<ScheduleUiState> = combine(
-        repository.observeCourses(),
-        semesterConfigRepository.observeSemesterStartMillis(),
+        groupRepository.observeGroups(),
+        groupRepository.observeActiveGroupId(),
         _weekOffset,
-    ) { courses, semesterStart, offset ->
-        ScheduleUiState(courses = courses, semesterStartMillis = semesterStart, weekOffset = offset)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScheduleUiState())
+    ) { groups, activeId, offset -> Triple(groups, activeId, offset) }
+        .flatMapLatest { (groups, activeId, offset) ->
+            repository.observeCourses(activeId).map { courses ->
+                ScheduleUiState(groups = groups, activeGroupId = activeId, courses = courses, weekOffset = offset)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScheduleUiState())
 
     fun goToPreviousWeek() {
         _weekOffset.value -= 1
@@ -63,8 +80,38 @@ class ScheduleViewModel(
         _weekOffset.value = 0
     }
 
+    fun switchGroup(groupId: Long) {
+        viewModelScope.launch {
+            groupRepository.setActiveGroupId(groupId)
+            resetToCurrentWeek()
+        }
+    }
+
+    fun createGroup(name: String, onCreated: (Long) -> Unit = {}) {
+        viewModelScope.launch {
+            val trimmed = name.trim().ifBlank { groupRepository.suggestNewGroupName() }
+            val id = groupRepository.createGroup(trimmed)
+            groupRepository.setActiveGroupId(id)
+            onCreated(id)
+        }
+    }
+
+    fun renameGroup(groupId: Long, newName: String) {
+        if (newName.isBlank()) return
+        viewModelScope.launch { groupRepository.renameGroup(groupId, newName.trim()) }
+    }
+
+    /** @param onResult true = 删除成功；false = 被拒绝（只剩这一个分组了）。 */
+    fun deleteGroup(groupId: Long, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val deleted = groupRepository.deleteGroup(groupId)
+            if (deleted) repository.deleteAllInGroup(groupId)
+            onResult(deleted)
+        }
+    }
+
     fun setSemesterStart(millis: Long) {
-        viewModelScope.launch { semesterConfigRepository.setSemesterStartMillis(millis) }
+        viewModelScope.launch { groupRepository.setSemesterStart(activeGroupId.value, millis) }
     }
 
     fun addCourse(
@@ -90,6 +137,7 @@ class ScheduleViewModel(
                     colorHex = colorHex,
                     source = CourseSource.MANUAL,
                     createdAtMillis = System.currentTimeMillis(),
+                    groupId = activeGroupId.value,
                 ),
             )
         }
@@ -102,10 +150,11 @@ class ScheduleViewModel(
     fun importJson(json: String, onResult: (Result<JsonImportSummary>) -> Unit) {
         viewModelScope.launch {
             try {
+                val groupId = activeGroupId.value
                 val result = ScheduleJsonCodec.decode(json, System.currentTimeMillis())
-                repository.replaceImported(result.courses)
+                repository.replaceImported(groupId, result.courses)
                 val semesterAutoSet = result.semesterStartMillis?.let {
-                    semesterConfigRepository.setSemesterStartMillis(it)
+                    groupRepository.setSemesterStart(groupId, it)
                     true
                 } ?: false
                 onResult(Result.success(JsonImportSummary(result.courses.size, semesterAutoSet)))
@@ -118,8 +167,9 @@ class ScheduleViewModel(
     fun importIcs(ics: String, onResult: (Result<Int>) -> Unit) {
         viewModelScope.launch {
             try {
+                val groupId = activeGroupId.value
                 val courses = ScheduleIcsCodec.decode(ics, System.currentTimeMillis())
-                repository.replaceImported(courses)
+                repository.replaceImported(groupId, courses)
                 onResult(Result.success(courses.size))
             } catch (e: Exception) {
                 onResult(Result.failure(e))
@@ -127,6 +177,6 @@ class ScheduleViewModel(
         }
     }
 
-    /** 把本机全部课程导出成备份 JSON——直接转发给 Repository，由 UI 层自己决定存去哪。 */
-    suspend fun exportAllAsJson(): String = repository.exportAllAsJson()
+    /** 把当前分组的课程导出成备份 JSON——直接转发给 Repository，由 UI 层自己决定存去哪。 */
+    suspend fun exportActiveGroupAsJson(): String = repository.exportGroupAsJson(activeGroupId.value)
 }

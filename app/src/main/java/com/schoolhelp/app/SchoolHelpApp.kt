@@ -1,6 +1,10 @@
 package com.schoolhelp.app
 
 import android.app.Application
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
@@ -14,12 +18,17 @@ import java.util.concurrent.TimeUnit
 class SchoolHelpApp : Application() {
 
     lateinit var container: AppContainer
+    /** 只用于启动时的一次性迁移等轻量任务，不承载长期业务逻辑。 */
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
         NotificationChannels.ensureCreated(this)
         schedulePeriodicElectricitySync()
+        applicationScope.launch {
+            container.scheduleGroupRepository.migrateLegacyGlobalSemesterStartIfNeeded()
+        }
     }
 
     /**

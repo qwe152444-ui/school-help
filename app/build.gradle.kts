@@ -73,6 +73,10 @@ dependencies {
     implementation(libs.work.runtime.ktx)
 
     testImplementation(libs.junit)
+    // Android 单元测试里 org.json.* 只是空壳实现（调用即抛 "not mocked"），
+    // ScheduleJsonCodec 用到了 org.json——这里加真实的 org.json 库到测试classpath，
+    // 让它在单元测试时覆盖掉 Android 的空壳实现，不需要引入 Robolectric。
+    testImplementation(libs.json.org)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(platform(libs.compose.bom))

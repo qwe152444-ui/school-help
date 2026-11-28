@@ -23,8 +23,11 @@ object PrefKeys {
     val ELEC_ROOM_ID = stringPreferencesKey("elec_room_id")
     val ELEC_LOW_BALANCE_THRESHOLD = doublePreferencesKey("elec_low_balance_threshold")
 
-    // 课程表——学期开始日期（当周周一），用于算当前第几周
+    // 课程表——旧版全局学期开始日期，多课表分组功能上线后废弃，只在升级时读一次用来
+    // 迁移进默认分组（见 LegacySemesterStartMigration），新代码不要再写它。
     val SCHEDULE_SEMESTER_START_MILLIS = androidx.datastore.preferences.core.longPreferencesKey("schedule_semester_start_millis")
+    /** 当前激活的课表分组 id——没有值时表示还没切换过，用默认分组。 */
+    val SCHEDULE_ACTIVE_GROUP_ID = androidx.datastore.preferences.core.longPreferencesKey("schedule_active_group_id")
 
     // 主题
     /** 存的是 DarkModeConfig 枚举的 name（FOLLOW_SYSTEM/LIGHT/DARK），不是单纯的布尔开关。 */

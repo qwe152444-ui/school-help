@@ -13,9 +13,9 @@ import com.schoolhelp.app.feature.settings.ui.SettingsViewModel
  * 每个 ViewModel 的构造参数直接从 [AppContainer] 取，装配入口只有这一处。
  */
 fun appViewModelFactory(container: AppContainer) = viewModelFactory {
-    initializer { HomeViewModel(container.electricityRepository, container.electricityConfigRepository, container.scheduleRepository) }
+    initializer { HomeViewModel(container.electricityRepository, container.electricityConfigRepository, container.scheduleRepository, container.scheduleGroupRepository) }
     initializer { ElectricityViewModel(container.electricityRepository, container.electricityConfigRepository) }
-    initializer { ScheduleViewModel(container.scheduleRepository, container.semesterConfigRepository) }
+    initializer { ScheduleViewModel(container.scheduleRepository, container.scheduleGroupRepository) }
     initializer { FocusViewModel(container.focusRepository) }
-    initializer { SettingsViewModel(container.electricityConfigRepository, container.settingsRepository, container.semesterConfigRepository) }
+    initializer { SettingsViewModel(container.electricityConfigRepository, container.settingsRepository) }
 }

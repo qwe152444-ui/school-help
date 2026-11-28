@@ -7,6 +7,7 @@ import com.schoolhelp.app.feature.electricity.data.ElectricityConfigRepository
 import com.schoolhelp.app.feature.electricity.data.ElectricityRepository
 import com.schoolhelp.app.feature.electricity.data.ElectricitySnapshotEntity
 import com.schoolhelp.app.feature.schedule.data.CourseEntity
+import com.schoolhelp.app.feature.schedule.data.ScheduleGroupRepository
 import com.schoolhelp.app.feature.schedule.data.ScheduleRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,19 +24,24 @@ data class HomeUiState(
     val todayCourses: List<CourseEntity> = emptyList(),
 )
 
-/** 首页——把电费余额、今日课程聚合展示；校园卡暂停期间不在首页展示任何编造数据。 */
+/**
+ * 首页——把电费余额、今日课程聚合展示；校园卡暂停期间不在首页展示任何编造数据。
+ * 多套课表分组上线后，"今日课程"只读当前激活的那个分组，切换分组后首页跟着变。
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     electricityRepository: ElectricityRepository,
     electricityConfigRepository: ElectricityConfigRepository,
     scheduleRepository: ScheduleRepository,
+    scheduleGroupRepository: ScheduleGroupRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> = electricityConfigRepository.observeDormConfig()
         .flatMapLatest { config: DormConfig ->
             combine(
                 electricityRepository.observeLatest(config),
-                scheduleRepository.observeCourses(),
+                scheduleGroupRepository.observeActiveGroupId()
+                    .flatMapLatest { groupId -> scheduleRepository.observeCourses(groupId) },
             ) { latest, courses ->
                 HomeUiState(
                     electricityBalance = latest,

@@ -45,7 +45,7 @@ fun rememberScheduleFilePicker(
 /**
  * 导出备份文件——用系统"创建文档"选择器让用户自己选保存位置，
  * 和导入对称，都走 SAF，不需要申请存储权限、也不碰应用私有目录之外的路径。
- * [ScheduleRepository.exportAllAsJson] 之前写好了却没有任何入口能触发，这里补上。
+ * 导出的是当前选中的那套课表分组，见 [ScheduleRepository.exportGroupAsJson]。
  */
 @Composable
 fun rememberScheduleExportLauncher(

@@ -6,8 +6,8 @@ import com.schoolhelp.app.core.datastore.AppPreferencesDataStore
 import com.schoolhelp.app.feature.electricity.data.ElectricityApi
 import com.schoolhelp.app.feature.electricity.data.ElectricityConfigRepository
 import com.schoolhelp.app.feature.electricity.data.ElectricityRepository
-import com.schoolhelp.app.feature.schedule.data.SemesterConfigRepository
 import com.schoolhelp.app.feature.focus.data.FocusRepository
+import com.schoolhelp.app.feature.schedule.data.ScheduleGroupRepository
 import com.schoolhelp.app.feature.schedule.data.ScheduleRepository
 import com.schoolhelp.app.feature.settings.data.SettingsRepository
 
@@ -27,7 +27,7 @@ class AppContainer(context: Context) {
     val electricityRepository: ElectricityRepository by lazy { ElectricityRepository(electricityApi, database.electricityDao()) }
 
     val scheduleRepository: ScheduleRepository by lazy { ScheduleRepository(database.courseDao()) }
-    val semesterConfigRepository: SemesterConfigRepository by lazy { SemesterConfigRepository(preferencesDataStore) }
+    val scheduleGroupRepository: ScheduleGroupRepository by lazy { ScheduleGroupRepository(database.scheduleGroupDao(), preferencesDataStore) }
     val focusRepository: FocusRepository by lazy { FocusRepository(database.focusDao()) }
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(preferencesDataStore) }
 }

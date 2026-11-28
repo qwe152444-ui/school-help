@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.Flow
  * 课程数据——参考"拾光课程表"的功能设计自行实现（周课表 + 起始周一/周日可配置），
  * 不直接引入其 Compose Multiplatform 源码。支持手动录入和文件导入两种来源，
  * [source] 字段只是标记来源，不影响展示逻辑。
+ *
+ * [groupId] 指向所属的课表分组（见 [ScheduleGroupEntity]）——多套课表切换功能引入，
+ * 老数据库升级后全部课程通过迁移挂在 [DEFAULT_SCHEDULE_GROUP_ID] 下，不会丢数据。
  */
 @Entity(tableName = "course")
 data class CourseEntity(
@@ -30,6 +33,7 @@ data class CourseEntity(
     val colorHex: String = "#161616",
     val source: CourseSource = CourseSource.MANUAL,
     val createdAtMillis: Long,
+    val groupId: Long = DEFAULT_SCHEDULE_GROUP_ID,
 )
 
 enum class CourseSource { MANUAL, IMPORTED }
@@ -37,8 +41,8 @@ enum class CourseSource { MANUAL, IMPORTED }
 @Dao
 interface CourseDao {
 
-    @Query("SELECT * FROM course ORDER BY dayOfWeek, startPeriod")
-    fun observeAll(): Flow<List<CourseEntity>>
+    @Query("SELECT * FROM course WHERE groupId = :groupId ORDER BY dayOfWeek, startPeriod")
+    fun observeByGroup(groupId: Long): Flow<List<CourseEntity>>
 
     @Insert
     suspend fun insert(course: CourseEntity): Long
@@ -52,9 +56,12 @@ interface CourseDao {
     @Delete
     suspend fun delete(course: CourseEntity)
 
-    @Query("DELETE FROM course WHERE source = :source")
-    suspend fun deleteBySource(source: CourseSource)
+    @Query("DELETE FROM course WHERE groupId = :groupId AND source = :source")
+    suspend fun deleteBySourceInGroup(groupId: Long, source: CourseSource)
 
-    @Query("SELECT * FROM course")
-    suspend fun allOnce(): List<CourseEntity>
+    @Query("SELECT * FROM course WHERE groupId = :groupId")
+    suspend fun allOnceInGroup(groupId: Long): List<CourseEntity>
+
+    @Query("DELETE FROM course WHERE groupId = :groupId")
+    suspend fun deleteAllInGroup(groupId: Long)
 }
