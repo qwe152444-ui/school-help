@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.schoolhelp.app.core.designsystem.EndfieldPanel
 import com.schoolhelp.app.core.designsystem.LocalSchoolHelpTheme
 import com.schoolhelp.app.core.designsystem.SchoolHelpButton
 import com.schoolhelp.app.core.designsystem.SectionHeader
@@ -30,6 +31,8 @@ fun AboutScreen(
     viewModel: AboutViewModel,
     currentVersionName: String,
     onOpenLicenses: () -> Unit,
+    onOpenTermsOfService: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val theme = LocalSchoolHelpTheme.current
@@ -44,22 +47,24 @@ fun AboutScreen(
     ) {
         SectionHeader(enLabel = "ABOUT", cnTitle = "关于")
 
-        Text("校园帮", modifier = Modifier.padding(top = 20.dp))
-        Text("当前版本：$currentVersionName", color = theme.textSecondary, modifier = Modifier.padding(top = 4.dp))
+        EndfieldPanel(moduleCode = "SYS // 04", modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) {
+            Text("校园帮")
+            Text("当前版本：$currentVersionName", color = theme.textSecondary, modifier = Modifier.padding(top = 4.dp))
 
-        SchoolHelpButton(
-            text = when (updateState) {
-                UpdateCheckUiState.Checking -> "检查中…"
-                else -> "检查更新"
-            },
-            onClick = { viewModel.checkForUpdate(currentVersionName) },
-            primary = false,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+            SchoolHelpButton(
+                text = when (updateState) {
+                    UpdateCheckUiState.Checking -> "检查中…"
+                    else -> "检查更新"
+                },
+                onClick = { viewModel.checkForUpdate(currentVersionName) },
+                primary = false,
+                modifier = Modifier.padding(top = 12.dp),
+            )
 
-        UpdateCheckResultText(updateState, onOpenRelease = { url ->
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        })
+            UpdateCheckResultText(updateState, onOpenRelease = { url ->
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            })
+        }
 
         Text("变更日志", modifier = Modifier.padding(top = 28.dp))
         viewModel.changelog.forEach { entry ->
@@ -75,6 +80,20 @@ fun AboutScreen(
         SchoolHelpButton(
             text = "查看开源许可证",
             onClick = onOpenLicenses,
+            primary = false,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+
+        Text("法律与合规", modifier = Modifier.padding(top = 28.dp))
+        SchoolHelpButton(
+            text = "用户使用协议",
+            onClick = onOpenTermsOfService,
+            primary = false,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        SchoolHelpButton(
+            text = "隐私政策",
+            onClick = onOpenPrivacyPolicy,
             primary = false,
             modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
         )

@@ -80,6 +80,17 @@ class ScheduleViewModel(
         _weekOffset.value = 0
     }
 
+    /** 周次快速跳转——直接定位到某个绝对周数（比如点"第13周"弹出的面板里选的那个）。 */
+    fun jumpToWeek(targetWeek: Int, nowMillis: Long) {
+        val real = uiState.value.realCurrentWeek(nowMillis)
+        _weekOffset.value = targetWeek - real
+    }
+
+    /** 给 HorizontalPager 滑动手势用——直接设置偏移量，和 goToPreviousWeek/NextWeek 的 ±1 不同。 */
+    fun setWeekOffset(offset: Int) {
+        _weekOffset.value = offset
+    }
+
     fun switchGroup(groupId: Long) {
         viewModelScope.launch {
             groupRepository.setActiveGroupId(groupId)
@@ -110,8 +121,9 @@ class ScheduleViewModel(
         }
     }
 
-    fun setSemesterStart(millis: Long) {
-        viewModelScope.launch { groupRepository.setSemesterStart(activeGroupId.value, millis) }
+    /** 学期开始日期现在在"管理课表"弹窗里按分组单独设置，不再限定为当前激活分组。 */
+    fun setSemesterStart(groupId: Long, millis: Long) {
+        viewModelScope.launch { groupRepository.setSemesterStart(groupId, millis) }
     }
 
     fun addCourse(
