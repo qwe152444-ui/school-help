@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    小组件支持用户在桌面手动拖拽调整尺寸——小（约2x2，只显示电费余额）到大（约4x2，
+    电费余额 + 今日课程列表），不是两个独立的小组件入口，用户拖拽到 maxResize 范围内
+    的任意尺寸，Compose 侧用 LocalSize 的宽度判断切换成紧凑/完整两种布局。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@android:layout/simple_list_item_1"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:maxResizeWidth="250dp"
+    android:maxResizeHeight="180dp"
+    android:resizeMode="horizontal|vertical"
+    android:description="@string/widget_display_name"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0" />

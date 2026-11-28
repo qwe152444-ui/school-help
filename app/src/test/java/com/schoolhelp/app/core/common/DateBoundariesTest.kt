@@ -33,4 +33,19 @@ class DateBoundariesTest {
         val expectedMonday = millisOf("2026-11-23")
         assertEquals(expectedMonday, DateBoundaries.startOfThisWeekMillis(sunday))
     }
+
+    @Test
+    fun `monday maps to iso day 1`() {
+        assertEquals(1, DateBoundaries.isoDayOfWeek(millisOf("2026-11-23")))
+    }
+
+    @Test
+    fun `saturday maps to iso day 6`() {
+        assertEquals(6, DateBoundaries.isoDayOfWeek(millisOf("2026-11-28")))
+    }
+
+    @Test
+    fun `sunday maps to iso day 7`() {
+        assertEquals(7, DateBoundaries.isoDayOfWeek(millisOf("2026-11-29")))
+    }
 }

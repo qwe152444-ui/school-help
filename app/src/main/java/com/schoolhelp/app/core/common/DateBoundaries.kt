@@ -24,4 +24,12 @@ object DateBoundaries {
         cal.add(Calendar.DAY_OF_MONTH, -(isoDayOfWeek - 1))
         return cal.timeInMillis
     }
+
+    /** ISO 星期几（1=周一 … 7=周日），统一放这里避免各处各写一套 Calendar 转换。 */
+    fun isoDayOfWeek(nowMillis: Long = System.currentTimeMillis()): Int {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = nowMillis
+        val rawDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) // Calendar: 1=周日...7=周六
+        return ((rawDayOfWeek + 5) % 7) + 1
+    }
 }

@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">校园帮</string>
+    <string name="widget_display_name">校园帮 · 电费与课程</string>
 </resources>

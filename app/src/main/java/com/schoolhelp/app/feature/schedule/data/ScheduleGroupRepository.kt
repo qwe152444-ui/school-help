@@ -1,5 +1,6 @@
 package com.schoolhelp.app.feature.schedule.data
 
+import com.schoolhelp.app.core.common.OnDataChanged
 import com.schoolhelp.app.core.datastore.AppPreferencesDataStore
 import com.schoolhelp.app.core.datastore.PrefKeys
 import kotlinx.coroutines.flow.Flow
@@ -10,10 +11,13 @@ import kotlinx.coroutines.flow.map
  * 课表分组 Repository——新建/重命名/删除/切换激活分组、每个分组自己的学期开始日期。
  * 具体的删除/迁移决策逻辑在 [ScheduleGroupPolicy.kt] 里的纯函数，这里只负责接线
  * DAO 和 DataStore，不重复写判断逻辑。
+ *
+ * [onDataChanged] 在切换分组/改学期日期等会影响小组件展示的操作后调用一次。
  */
 class ScheduleGroupRepository(
     private val dao: ScheduleGroupDao,
     private val prefs: AppPreferencesDataStore,
+    private val onDataChanged: OnDataChanged = {},
 ) {
 
     fun observeGroups(): Flow<List<ScheduleGroupEntity>> = dao.observeAll()
@@ -23,6 +27,7 @@ class ScheduleGroupRepository(
 
     suspend fun setActiveGroupId(id: Long) {
         prefs.set(PrefKeys.SCHEDULE_ACTIVE_GROUP_ID, id)
+        onDataChanged()
     }
 
     suspend fun createGroup(name: String): Long {
@@ -33,6 +38,7 @@ class ScheduleGroupRepository(
             createdAtMillis = System.currentTimeMillis(),
         )
         val id = dao.insert(group)
+        onDataChanged()
         return id
     }
 
@@ -45,11 +51,13 @@ class ScheduleGroupRepository(
     suspend fun renameGroup(id: Long, newName: String) {
         val group = dao.findById(id) ?: return
         dao.update(group.copy(name = newName))
+        onDataChanged()
     }
 
     suspend fun setSemesterStart(groupId: Long, millis: Long) {
         val group = dao.findById(groupId) ?: return
         dao.update(group.copy(semesterStartMillis = millis))
+        onDataChanged()
     }
 
     /**
@@ -68,7 +76,9 @@ class ScheduleGroupRepository(
         val target = all.firstOrNull { it.id == id } ?: return false
         dao.delete(target)
         if (newActive != currentActive) {
-            setActiveGroupId(newActive)
+            setActiveGroupId(newActive) // 已经会调用一次 onDataChanged
+        } else {
+            onDataChanged()
         }
         return true
     }

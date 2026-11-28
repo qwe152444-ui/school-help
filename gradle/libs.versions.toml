@@ -16,6 +16,7 @@ junit = "4.13.2"
 androidxTestExtJunit = "1.2.1"
 espresso = "3.6.1"
 jsonOrg = "20231013"
+glance = "1.1.1"
 
 [libraries]
 core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -40,6 +41,7 @@ work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
+glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 json-org = { group = "org.json", name = "json", version.ref = "jsonOrg" }
 compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }

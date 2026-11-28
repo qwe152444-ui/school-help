@@ -72,6 +72,9 @@ dependencies {
 
     implementation(libs.work.runtime.ktx)
 
+    // 桌面小组件——Glance 是独立于 Compose 应用 UI 的另一套渲染系统，不能复用 Material3 主题，
+    // 小组件的颜色由 WidgetTheme.kt 手动从 ThemeRegistry 读取并转换成 Glance 的 ColorProvider。
+    implementation(libs.glance.appwidget)
     testImplementation(libs.junit)
     // Android 单元测试里 org.json.* 只是空壳实现（调用即抛 "not mocked"），
     // ScheduleJsonCodec 用到了 org.json——这里加真实的 org.json 库到测试classpath，

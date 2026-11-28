@@ -1,6 +1,7 @@
 package com.schoolhelp.app.feature.electricity.data
 
 import com.schoolhelp.app.core.common.TimeUtils
+import com.schoolhelp.app.core.common.OnDataChanged
 import com.schoolhelp.app.core.common.DateBoundaries
 import kotlinx.coroutines.flow.Flow
 
@@ -11,10 +12,14 @@ import kotlinx.coroutines.flow.Flow
  *
  * 接口说明文档明确要求"不要高频轮询，建议≥30分钟一次"，所以节流窗口写死在这里，
  * 不暴露成可以被 UI 随意绕过的参数。
+ *
+ * [onDataChanged] 在每次成功写入新快照后调用一次——目前只用来触发桌面小组件刷新，
+ * 默认空操作，不传什么都不做。
  */
 class ElectricityRepository(
     private val api: ElectricityApi,
     private val dao: ElectricityDao,
+    private val onDataChanged: OnDataChanged = {},
 ) {
     companion object {
         /** 接口说明文档的建议节流窗口：不要高频轮询学校服务器。 */
@@ -66,6 +71,7 @@ class ElectricityRepository(
                         fetchedAtMillis = TimeUtils.nowMillis(),
                     ),
                 )
+                onDataChanged()
                 if (isOk) RefreshOutcome.Success(balance) else RefreshOutcome.ServerError(info.errMsg)
             }
 
