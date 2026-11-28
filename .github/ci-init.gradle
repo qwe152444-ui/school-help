@@ -1,0 +1,17 @@
+// CI 专用初始化脚本。
+// 项目在 settings.gradle.kts 里优先使用国内 Maven 镜像，方便本地开发；
+// GitHub Actions 的 runner 在海外访问这些镜像会超时或被拒绝，导致插件解析失败。
+// 这里仅在 CI 运行时把仓库替换为官方源，不修改项目自身的构建脚本。
+settingsEvaluated { settings ->
+    settings.pluginManagement.repositories {
+        clear()
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    settings.dependencyResolutionManagement.repositories {
+        clear()
+        google()
+        mavenCentral()
+    }
+}
