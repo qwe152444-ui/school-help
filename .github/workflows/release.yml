@@ -23,11 +23,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # 默认的 packages 含已从 SDK 仓库下架的 "tools"，会导致安装步骤失败，这里显式指定所需组件
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Install SDK platform and build tools
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+          log-accepted-android-sdk-licenses: false
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
