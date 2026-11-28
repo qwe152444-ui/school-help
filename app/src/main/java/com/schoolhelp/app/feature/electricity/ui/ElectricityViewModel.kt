@@ -6,6 +6,7 @@ import com.schoolhelp.app.feature.electricity.data.DormConfig
 import com.schoolhelp.app.feature.electricity.data.ElectricityConfigRepository
 import com.schoolhelp.app.feature.electricity.data.ElectricityRepository
 import com.schoolhelp.app.feature.electricity.data.ElectricitySnapshotEntity
+import com.schoolhelp.app.feature.electricity.data.ElectricityTelemetry
 import com.schoolhelp.app.feature.electricity.data.ElectricityUsageCalculator
 import com.schoolhelp.app.feature.electricity.data.RefreshOutcome
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,7 +23,7 @@ enum class ChartRangeDays(val days: Int, val label: String) {
     MONTH(30, "30 天"),
 }
 
-enum class ChartKind { TREND_LINE, DAILY_USAGE_BAR }
+enum class ChartKind { TREND_LINE, DAILY_USAGE_BAR, HEAT_GRID }
 
 data class ElectricityUiState(
     val dormConfig: DormConfig = DormConfig.EMPTY,
@@ -35,6 +36,10 @@ data class ElectricityUiState(
     val selectedChartKind: ChartKind = ChartKind.TREND_LINE,
     val trendPoints: List<ElectricityUsageCalculator.BalancePoint> = emptyList(),
     val dailyUsage: List<ElectricityUsageCalculator.DailyUsage> = emptyList(),
+    /** 日均消耗（元/天）——null 表示数据不够，UI 应该显示占位符而不是 0。 */
+    val avgDailyUsageYuan: Double? = null,
+    /** 预计还能用多少天——同样 null 表示算不出来，不编造数字。 */
+    val estimatedDaysRemaining: Double? = null,
 ) {
     val isLowBalance: Boolean get() = (latest?.balanceYuan ?: Double.MAX_VALUE) < lowBalanceThreshold
 }
@@ -70,6 +75,8 @@ class ElectricityViewModel(
                 .filter { it.isSuccess && it.balanceYuan != null }
                 .map { ElectricityUsageCalculator.BalancePoint(it.fetchedAtMillis, it.balanceYuan!!) }
             val now = System.currentTimeMillis()
+            val dailyUsage = ElectricityUsageCalculator.computeDailyUsage(successfulPoints, range.days, now)
+            val avgDailyUsage = ElectricityTelemetry.averageDailyUsage(dailyUsage)
 
             ElectricityUiState(
                 dormConfig = config,
@@ -81,7 +88,9 @@ class ElectricityViewModel(
                 chartRange = range,
                 selectedChartKind = kind,
                 trendPoints = ElectricityUsageCalculator.filterLastNDays(successfulPoints, range.days, now),
-                dailyUsage = ElectricityUsageCalculator.computeDailyUsage(successfulPoints, range.days, now),
+                dailyUsage = dailyUsage,
+                avgDailyUsageYuan = avgDailyUsage,
+                estimatedDaysRemaining = ElectricityTelemetry.estimatedDaysRemaining(latest?.balanceYuan, avgDailyUsage),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ElectricityUiState())

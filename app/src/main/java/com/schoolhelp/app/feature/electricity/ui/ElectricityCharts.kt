@@ -1,11 +1,15 @@
 package com.schoolhelp.app.feature.electricity.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.schoolhelp.app.core.common.TimeUtils
 import com.schoolhelp.app.core.designsystem.LocalSchoolHelpTheme
 import com.schoolhelp.app.core.designsystem.SchoolHelpType
+import com.schoolhelp.app.feature.electricity.data.ElectricityHeatLevel
 import com.schoolhelp.app.feature.electricity.data.ElectricityUsageCalculator
 
 private val CHART_HEIGHT = 160.dp
@@ -148,6 +153,60 @@ fun DailyUsageChart(
         if (usage.any { it.hasRecharge }) {
             Text(
                 "灰色柱子表示当天期间发生过充值，无法从净余额变化反推真实用电量",
+                style = SchoolHelpType.headerLabelEn,
+                color = theme.textSecondary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 能源消耗热力网格（Contribution Grid）——每个小方块代表一天，颜色深浅对应当天用电量
+ * 相对展示范围内最高值的比例（4阶：无数据/低/中/高），一行最多放 7 天，自动折成多行。
+ * 和折线图/柱状图一样，数据不足时显示提示，不画一片意义不明的灰格子。
+ */
+@Composable
+fun EnergyHeatGrid(
+    usage: List<ElectricityUsageCalculator.DailyUsage>,
+    modifier: Modifier = Modifier,
+) {
+    val theme = LocalSchoolHelpTheme.current
+    val accent = MaterialTheme.colorScheme.primary
+
+    if (usage.isEmpty()) {
+        EmptyChartHint(modifier = modifier)
+        return
+    }
+
+    val maxUsage = usage.filterNot { it.hasRecharge }.maxOfOrNull { it.usageYuan } ?: 0.0
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        usage.chunked(7).forEach { weekChunk ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                weekChunk.forEach { day ->
+                    val level = if (day.hasRecharge) 0 else ElectricityHeatLevel.classify(day.usageYuan, maxUsage)
+                    val alpha = when (level) {
+                        0 -> 0.08f
+                        1 -> 0.35f
+                        2 -> 0.65f
+                        else -> 1.0f
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .background(accent.copy(alpha = alpha)),
+                    )
+                }
+            }
+        }
+        ChartDateRangeLabels(usage.first().dayStartMillis, usage.last().dayStartMillis)
+        if (usage.any { it.hasRecharge }) {
+            Text(
+                "最浅色的格子可能是无数据或当天发生过充值，不代表真实零用电",
                 style = SchoolHelpType.headerLabelEn,
                 color = theme.textSecondary,
                 modifier = Modifier.padding(top = 8.dp),

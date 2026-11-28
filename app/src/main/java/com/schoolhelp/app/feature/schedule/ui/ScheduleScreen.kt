@@ -1,22 +1,34 @@
 package com.schoolhelp.app.feature.schedule.ui
 
 import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,8 +59,10 @@ private val DATE_FORMAT = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).apply {
  * 删除课程一律先弹确认框，避免误触（点课程块/记录行）直接丢数据。
  *
  * 多套课表分组上线后，顶部多了一行课表切换标签，每套课表的学期开始日期各自独立配置，
- * 不再是全局设置。
+ * 不再是全局设置；学期日期的设置入口挪进了"管理课表"弹窗，用系统日期选择器而不是
+ * 手动输入文本，释放了首屏的垂直展示空间。
  */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ScheduleScreen(viewModel: ScheduleViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsState()
@@ -57,15 +71,11 @@ fun ScheduleScreen(viewModel: ScheduleViewModel, modifier: Modifier = Modifier) 
     var showGroupManager by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CourseEntity?>(null) }
     var importMessage by remember { mutableStateOf<String?>(null) }
+    var showWeekJumpPanel by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val now = remember { System.currentTimeMillis() }
     val displayedWeek = state.displayedWeek(now)
-
-    var semesterStartText by remember(state.activeGroup?.semesterStartMillis) {
-        mutableStateOf(state.activeGroup?.semesterStartMillis?.let { DATE_FORMAT.format(it) } ?: "")
-    }
-    var semesterError by remember { mutableStateOf<String?>(null) }
 
     val launchFilePicker = rememberScheduleFilePicker(
         onJsonPicked = { content ->
@@ -138,52 +148,48 @@ fun ScheduleScreen(viewModel: ScheduleViewModel, modifier: Modifier = Modifier) 
                     if (!success) importMessage = "至少要保留一套课表，不能删到一个不剩"
                 }
             },
+            onSetSemesterStart = { id, millis -> viewModel.setSemesterStart(id, millis) },
             onDismiss = { showGroupManager = false },
         )
     }
 
     if (showAddCourse) {
-        AddEditCourseScreen(
-            onSubmit = { name, teacher, location, dayOfWeek, startPeriod, endPeriod, weeks ->
-                if (name.isNotBlank()) {
-                    viewModel.addCourse(name, teacher, location, dayOfWeek, startPeriod, endPeriod, weeks, "#161616")
-                    showAddCourse = false
-                }
-            },
-            onCancel = { showAddCourse = false },
-            modifier = modifier,
-        )
-        return
+        // "+ 新增"是局部操作，不应该瞬间硬切整个页面——改成从底部滑出的切角抽屉，
+        // 背后的课程表页面始终可见（半透明遮罩），不会让用户觉得"跳转"丢失了上下文。
+        val sheetState = rememberModalBottomSheetState()
+        ModalBottomSheet(
+            onDismissRequest = { showAddCourse = false },
+            sheetState = sheetState,
+        ) {
+            AddEditCourseScreen(
+                onSubmit = { name, teacher, location, dayOfWeek, startPeriod, endPeriod, weeks ->
+                    if (name.isNotBlank()) {
+                        viewModel.addCourse(name, teacher, location, dayOfWeek, startPeriod, endPeriod, weeks, "#161616")
+                        showAddCourse = false
+                    }
+                },
+                onCancel = { showAddCourse = false },
+            )
+        }
     }
 
     Column(modifier = modifier.fillMaxSize().padding(20.dp)) {
+        // 标题独占第一行，操作按钮组放第二行——之前标题和4个按钮挤在同一行，
+        // 窄屏上最右侧的按钮会被压成竖排文字，这是P0级的布局崩溃问题。
+        SectionHeader(enLabel = "SCHEDULE", cnTitle = "课程表")
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SectionHeader(enLabel = "SCHEDULE", cnTitle = "课程表")
-            Row {
-                SchoolHelpButton(text = "+ 新增", onClick = { showAddCourse = true }, primary = false)
-                SchoolHelpButton(
-                    text = "导入",
-                    onClick = launchFilePicker,
-                    primary = false,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-                SchoolHelpButton(
-                    text = "导出",
-                    onClick = launchExportPicker,
-                    primary = false,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-                SchoolHelpButton(
-                    text = if (showManageList) "周表" else "管理",
-                    onClick = { showManageList = !showManageList },
-                    primary = false,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
+            SchoolHelpButton(text = "+ 新增", onClick = { showAddCourse = true }, primary = false, modifier = Modifier.weight(1f))
+            SchoolHelpButton(text = "导入", onClick = launchFilePicker, primary = false, modifier = Modifier.weight(1f))
+            SchoolHelpButton(text = "导出", onClick = launchExportPicker, primary = false, modifier = Modifier.weight(1f))
+            SchoolHelpButton(
+                text = if (showManageList) "周表" else "管理",
+                onClick = { showManageList = !showManageList },
+                primary = false,
+                modifier = Modifier.weight(1f),
+            )
         }
 
         GroupTabRow(
@@ -212,44 +218,34 @@ fun ScheduleScreen(viewModel: ScheduleViewModel, modifier: Modifier = Modifier) 
                 }
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SchoolHelpButton(text = "上一周", onClick = viewModel::goToPreviousWeek, primary = false)
-                Text("第 $displayedWeek 周" + if (state.weekOffset == 0) "（本周）" else "")
-                Row {
-                    if (state.weekOffset != 0) {
-                        SchoolHelpButton(text = "回到本周", onClick = viewModel::resetToCurrentWeek, primary = false, modifier = Modifier.padding(end = 8.dp))
-                    }
-                    SchoolHelpButton(text = "下一周", onClick = viewModel::goToNextWeek, primary = false)
-                }
+            if (showWeekJumpPanel) {
+                WeekJumpPanel(
+                    currentWeek = displayedWeek,
+                    onJump = { target ->
+                        viewModel.jumpToWeek(target, now)
+                        showWeekJumpPanel = false
+                    },
+                    onDismiss = { showWeekJumpPanel = false },
+                )
             }
 
-            SemesterStartRow(
-                text = semesterStartText,
-                onTextChange = { semesterStartText = it },
-                error = semesterError,
-                onSave = {
-                    try {
-                        val millis = DATE_FORMAT.parse(semesterStartText)?.time
-                        if (millis == null) {
-                            semesterError = "日期格式不对，请用 yyyy-MM-dd"
-                        } else {
-                            viewModel.setSemesterStart(millis)
-                            semesterError = null
-                        }
-                    } catch (e: Exception) {
-                        semesterError = "日期格式不对，请用 yyyy-MM-dd"
-                    }
-                },
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+            if (state.activeGroup?.semesterStartMillis == null) {
+                Text(
+                    "还没设置学期开始日期，周次按第 1 周显示——去「管理课表」里设置。",
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
 
-            WeekScheduleGrid(
+            WeekPagerSection(
                 courses = state.courses,
-                weekNumber = displayedWeek,
+                weekOffset = state.weekOffset,
+                realCurrentWeek = state.realCurrentWeek(now),
+                displayedWeek = displayedWeek,
+                onWeekOffsetChanged = viewModel::setWeekOffset,
+                onPreviousWeek = viewModel::goToPreviousWeek,
+                onNextWeek = viewModel::goToNextWeek,
+                onResetToCurrentWeek = viewModel::resetToCurrentWeek,
+                onWeekLabelClick = { showWeekJumpPanel = true },
                 modifier = Modifier.padding(top = 8.dp),
                 onCourseClick = { pendingDelete = it },
             )
@@ -281,32 +277,117 @@ private fun GroupTabRow(
     }
 }
 
+private const val PAGER_HALF_RANGE = 260
+private const val PAGER_CENTER = PAGER_HALF_RANGE
+
+/**
+ * 周次切换升级——用 HorizontalPager 支持左右丝滑滑动切换周次，替代之前"上一周/下一周"
+ * 按钮的紧凑点击交互；点击中间的周次标签弹出快速跳转面板。
+ *
+ * 分页范围是相对真实当前周 ±260 周（约 ±5 年）的一个固定窗口，不是真正无限——
+ * 这是 HorizontalPager 需要一个有限 pageCount 的现实限制，对日常使用来说足够宽裕。
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SemesterStartRow(
-    text: String,
-    onTextChange: (String) -> Unit,
-    error: String?,
-    onSave: () -> Unit,
+private fun WeekPagerSection(
+    courses: List<CourseEntity>,
+    weekOffset: Int,
+    realCurrentWeek: Int,
+    displayedWeek: Int,
+    onWeekOffsetChanged: (Int) -> Unit,
+    onPreviousWeek: () -> Unit,
+    onNextWeek: () -> Unit,
+    onResetToCurrentWeek: () -> Unit,
+    onWeekLabelClick: () -> Unit,
+    onCourseClick: (CourseEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = text,
-                onValueChange = onTextChange,
-                label = { Text("本套课表的学期开始日期（yyyy-MM-dd）") },
-                modifier = Modifier.weight(1f),
-            )
-            SchoolHelpButton(text = "保存", onClick = onSave, primary = false, modifier = Modifier.padding(start = 8.dp))
+    val pagerState = rememberPagerState(
+        initialPage = (PAGER_CENTER + weekOffset).coerceIn(0, PAGER_HALF_RANGE * 2),
+        pageCount = { PAGER_HALF_RANGE * 2 + 1 },
+    )
+
+    // 外部（按钮/跳转面板）改变 weekOffset 时，把 Pager 滚动过去。
+    LaunchedEffect(weekOffset) {
+        val targetPage = (PAGER_CENTER + weekOffset).coerceIn(0, PAGER_HALF_RANGE * 2)
+        if (pagerState.currentPage != targetPage) {
+            pagerState.animateScrollToPage(targetPage)
         }
-        error?.let { Text(it, modifier = Modifier.padding(top = 4.dp)) }
-        if (text.isBlank()) {
-            Text("还没设置学期开始日期，周次按第 1 周显示——填一下上面的日期。", modifier = Modifier.padding(top = 4.dp))
+    }
+    // 用户手指滑动 Pager 后，把结果同步回 weekOffset；两个 LaunchedEffect 互相只在值
+    // 真正不一致时才触发对方，不会出现滚动和状态更新互相抢的死循环。
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            val offset = page - PAGER_CENTER
+            if (offset != weekOffset) {
+                onWeekOffsetChanged(offset)
+            }
+        }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SchoolHelpButton(text = "上一周", onClick = onPreviousWeek, primary = false)
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier.clickable { onWeekLabelClick() },
+            ) {
+                Text("第 $displayedWeek 周" + if (weekOffset == 0) "（本周）" else "")
+            }
+            Row {
+                if (weekOffset != 0) {
+                    SchoolHelpButton(text = "回到本周", onClick = onResetToCurrentWeek, primary = false, modifier = Modifier.padding(end = 8.dp))
+                }
+                SchoolHelpButton(text = "下一周", onClick = onNextWeek, primary = false)
+            }
+        }
+
+        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
+            val pageWeek = (realCurrentWeek + (page - PAGER_CENTER)).coerceAtLeast(1)
+            WeekScheduleGrid(
+                courses = courses,
+                weekNumber = pageWeek,
+                onCourseClick = onCourseClick,
+            )
         }
     }
 }
 
-/** 管理课表分组——新建 / 重命名 / 删除（删除一律二次确认，且不能删到一个不剩）。 */
+/** 周次快速跳转面板——点击"第13周"这个标签弹出，直接输入目标周数跳转，不用一周一周点。 */
+@Composable
+private fun WeekJumpPanel(
+    currentWeek: Int,
+    onJump: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var weekText by remember { mutableStateOf(currentWeek.toString()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("跳转到第几周") },
+        text = {
+            OutlinedTextField(
+                value = weekText,
+                onValueChange = { weekText = it },
+                label = { Text("周数") },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                weekText.toIntOrNull()?.takeIf { it >= 1 }?.let(onJump)
+            }) { Text("跳转") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+/**
+ * 管理课表分组——新建 / 重命名 / 删除（删除一律二次确认，且不能删到一个不剩），
+ * 以及每套课表各自的学期开始日期（系统日期选择器，不再是手动输入文本）。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GroupManagerDialog(
     groups: List<ScheduleGroupEntity>,
@@ -315,12 +396,31 @@ private fun GroupManagerDialog(
     onCreate: (String) -> Unit,
     onRename: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
+    onSetSemesterStart: (Long, Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var newGroupName by remember { mutableStateOf("") }
     var renamingGroup by remember { mutableStateOf<ScheduleGroupEntity?>(null) }
     var renameText by remember { mutableStateOf("") }
     var pendingDeleteGroup by remember { mutableStateOf<ScheduleGroupEntity?>(null) }
+    var pickingDateForGroup by remember { mutableStateOf<ScheduleGroupEntity?>(null) }
+    val sheetState = rememberModalBottomSheetState()
+
+    pickingDateForGroup?.let { group ->
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = group.semesterStartMillis)
+        DatePickerDialog(
+            onDismissRequest = { pickingDateForGroup = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { onSetSemesterStart(group.id, it) }
+                    pickingDateForGroup = null
+                }) { Text("确定") }
+            },
+            dismissButton = { TextButton(onClick = { pickingDateForGroup = null }) { Text("取消") } },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 
     pendingDeleteGroup?.let { group ->
         AlertDialog(
@@ -356,32 +456,42 @@ private fun GroupManagerDialog(
         )
     }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("管理课表") },
-        text = {
-            Column {
+        sheetState = sheetState,
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            // 眉标展示完整来源路径，标题复用触发按钮文案"管理课表"。
+            SectionHeader(enLabel = "SCHEDULE > MANAGE", cnTitle = "管理课表")
+            Column(modifier = Modifier.padding(top = 16.dp)) {
                 groups.forEach { group ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(group.name + if (group.id == activeGroupId) "（当前）" else "")
-                        Row {
-                            TextButton(onClick = {
-                                renameText = group.name
-                                renamingGroup = group
-                            }) { Text("重命名") }
-                            TextButton(
-                                enabled = canDelete,
-                                onClick = { pendingDeleteGroup = group },
-                            ) {
-                                Text(
-                                    "删除",
-                                    color = if (canDelete) androidx.compose.ui.graphics.Color(0xFFB3261E) else androidx.compose.ui.graphics.Color.Gray,
-                                )
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(group.name + if (group.id == activeGroupId) "（当前）" else "")
+                            Row {
+                                TextButton(onClick = {
+                                    renameText = group.name
+                                    renamingGroup = group
+                                }) { Text("重命名") }
+                                TextButton(
+                                    enabled = canDelete,
+                                    onClick = { pendingDeleteGroup = group },
+                                ) {
+                                    Text(
+                                        "删除",
+                                        color = if (canDelete) androidx.compose.ui.graphics.Color(0xFFB3261E) else androidx.compose.ui.graphics.Color.Gray,
+                                    )
+                                }
                             }
+                        }
+                        TextButton(onClick = { pickingDateForGroup = group }) {
+                            Text(
+                                "学期开始日期：" + (group.semesterStartMillis?.let { DATE_FORMAT.format(it) } ?: "未设置"),
+                            )
                         }
                     }
                 }
@@ -400,10 +510,15 @@ private fun GroupManagerDialog(
                     },
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                SchoolHelpButton(
+                    text = "完成",
+                    primary = false,
+                    onClick = onDismiss,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 16.dp),
+                )
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
-    )
+        }
+    }
 }
 
 @Composable
