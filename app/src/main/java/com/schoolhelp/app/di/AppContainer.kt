@@ -4,6 +4,7 @@ import android.content.Context
 import com.schoolhelp.app.core.database.AppDatabase
 import com.schoolhelp.app.core.datastore.AppPreferencesDataStore
 import com.schoolhelp.app.core.widget.WidgetUpdater
+import com.schoolhelp.app.core.update.UpdateChecker
 import com.schoolhelp.app.feature.electricity.data.ElectricityApi
 import com.schoolhelp.app.feature.electricity.data.ElectricityConfigRepository
 import com.schoolhelp.app.feature.electricity.data.ElectricityRepository
@@ -47,4 +48,5 @@ class AppContainer(context: Context) {
         SettingsRepository(preferencesDataStore, onDataChanged = requestWidgetUpdate)
     }
 
+    val updateChecker: UpdateChecker by lazy { UpdateChecker() }
 }

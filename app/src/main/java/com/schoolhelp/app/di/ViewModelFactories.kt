@@ -4,6 +4,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.schoolhelp.app.feature.electricity.ui.ElectricityViewModel
 import com.schoolhelp.app.feature.focus.ui.FocusViewModel
+import com.schoolhelp.app.feature.about.ui.AboutViewModel
 import com.schoolhelp.app.feature.home.ui.HomeViewModel
 import com.schoolhelp.app.feature.schedule.ui.ScheduleViewModel
 import com.schoolhelp.app.feature.settings.ui.SettingsViewModel
@@ -18,4 +19,5 @@ fun appViewModelFactory(container: AppContainer) = viewModelFactory {
     initializer { ScheduleViewModel(container.scheduleRepository, container.scheduleGroupRepository) }
     initializer { FocusViewModel(container.focusRepository) }
     initializer { SettingsViewModel(container.electricityConfigRepository, container.settingsRepository) }
+    initializer { AboutViewModel(container.updateChecker) }
 }

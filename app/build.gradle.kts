@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.aboutlibraries)
 }
 
 android {
@@ -36,6 +37,8 @@ android {
 
     buildFeatures {
         compose = true
+        // AGP 8+ 默认不生成 BuildConfig 了，需要显式打开才能在代码里读 BuildConfig.VERSION_NAME（关于页要用）。
+        buildConfig = true
     }
 
     packaging {
@@ -75,6 +78,9 @@ dependencies {
     // 桌面小组件——Glance 是独立于 Compose 应用 UI 的另一套渲染系统，不能复用 Material3 主题，
     // 小组件的颜色由 WidgetTheme.kt 手动从 ThemeRegistry 读取并转换成 Glance 的 ColorProvider。
     implementation(libs.glance.appwidget)
+    // 开源许可证页面——AboutLibraries 在编译时自动扫描全部依赖生成清单，不用手动维护，
+    // 以后加依赖会自动出现在许可证页里，不会漏掉或忘记同步。
+    implementation(libs.aboutlibraries.compose.m3)
     testImplementation(libs.junit)
     // Android 单元测试里 org.json.* 只是空壳实现（调用即抛 "not mocked"），
     // ScheduleJsonCodec 用到了 org.json——这里加真实的 org.json 库到测试classpath，

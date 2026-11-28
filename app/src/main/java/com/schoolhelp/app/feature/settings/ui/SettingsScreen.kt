@@ -57,6 +57,7 @@ import com.schoolhelp.app.core.designsystem.SectionHeader
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dormConfig by viewModel.dormConfig.collectAsState()
@@ -186,6 +187,13 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 24.dp, bottom = 32.dp),
         )
 
+        Text("关于", modifier = Modifier.padding(top = 8.dp))
+        SchoolHelpButton(
+            text = "关于校园帮",
+            onClick = onOpenAbout,
+            primary = false,
+            modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
+        )
     }
 }
 

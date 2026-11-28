@@ -2,6 +2,8 @@ package com.schoolhelp.app.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CreditCard
@@ -26,6 +28,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.schoolhelp.app.di.AppContainer
 import com.schoolhelp.app.di.appViewModelFactory
+import com.schoolhelp.app.feature.about.ui.AboutScreen
+import com.schoolhelp.app.feature.about.ui.AboutViewModel
+import com.schoolhelp.app.feature.about.ui.OpenSourceLicensesScreen
 import com.schoolhelp.app.feature.campuscard.ui.CampusCardScreen
 import com.schoolhelp.app.feature.electricity.ui.ElectricityScreen
 import com.schoolhelp.app.feature.electricity.ui.ElectricityViewModel
@@ -45,6 +50,10 @@ private fun iconFor(destination: Destination): ImageVector = when (destination) 
     Destination.Schedule -> Icons.Filled.CalendarMonth
     Destination.Focus -> Icons.Filled.Timer
     Destination.Settings -> Icons.Filled.Settings
+    // About/OpenSourceLicenses 不进底部导航（不在 bottomBarItems 列表里），这两个分支永远不会
+    // 被真正调用到，但密封类的 when 表达式要求穷尽覆盖全部子类，所以还是要补上，不能用 else。
+    Destination.About -> Icons.Filled.Info
+    Destination.OpenSourceLicenses -> Icons.Filled.Article
 }
 
 @Composable
@@ -81,7 +90,21 @@ fun SchoolHelpNavHost(container: AppContainer) {
             }
             composable(Destination.Settings.route) {
                 val vm: SettingsViewModel = viewModel(factory = factory)
-                SettingsScreen(viewModel = vm)
+                SettingsScreen(
+                    viewModel = vm,
+                    onOpenAbout = { navController.navigate(Destination.About.route) },
+                )
+            }
+            composable(Destination.About.route) {
+                val vm: AboutViewModel = viewModel(factory = factory)
+                AboutScreen(
+                    viewModel = vm,
+                    currentVersionName = com.schoolhelp.app.BuildConfig.VERSION_NAME,
+                    onOpenLicenses = { navController.navigate(Destination.OpenSourceLicenses.route) },
+                )
+            }
+            composable(Destination.OpenSourceLicenses.route) {
+                OpenSourceLicensesScreen()
             }
         }
     }
