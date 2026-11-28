@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    电费查询接口走明文 HTTP（见 电费查询接口说明.md），Android 9+ 默认禁止明文流量，
+    这里仅放行该域名，其余域名仍然禁止明文，避免整体放宽应用的网络安全策略。
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">tysf.ahpu.edu.cn</domain>
+    </domain-config>
+</network-security-config>

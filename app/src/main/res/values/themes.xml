@@ -1,0 +1,4 @@
+<resources>
+    <!-- Compose 接管全部 UI 绘制，这里只需要一个无 ActionBar 的空壳主题 -->
+    <style name="Theme.SchoolHelp" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

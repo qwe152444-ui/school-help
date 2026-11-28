@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 墨黑 "校" 字切角徽标占位，后续可替换为正式设计稿 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#161616"
+        android:pathData="M34,34 L74,34 L74,44 L64,44 L64,74 L54,74 L54,44 L44,44 L44,74 L34,74 Z" />
+    <path
+        android:fillColor="#FFFA00"
+        android:pathData="M74,64 L84,64 L84,74 L74,74 Z" />
+</vector>
