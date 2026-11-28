@@ -161,15 +161,24 @@ fun RecordRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
                 Text(index, style = SchoolHelpType.headerLabelEn, color = theme.textSecondary)
                 Box(Modifier.size(width = 10.dp, height = 1.dp))
-                Column {
-                    Text(name, style = SchoolHelpType.bodyCn, color = theme.textPrimary)
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Text(name, style = SchoolHelpType.bodyCn, color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(date, style = SchoolHelpType.headerLabelEn, color = theme.textSecondary)
                 }
             }
-            Text(value, style = SchoolHelpType.headingCn, color = theme.textPrimary)
+            // 右侧的 value（例如教师名）限制最大宽度，避免长教师名（多位教师逗号拼接）
+            // 挤压左侧课程标题/教室信息，超长时省略号截断而不是把左边挤成竖排。
+            Text(
+                value,
+                style = SchoolHelpType.headingCn,
+                color = theme.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 88.dp).padding(start = 8.dp),
+            )
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderSubtle))
     }
@@ -198,7 +207,11 @@ fun BigNumberDisplay(
     }
 }
 
-/** 切角按钮：静止墨底，触屏上主按钮静止即强调色底。 */
+/**
+ * 切角按钮：静止墨底，触屏上主按钮静止即强调色底。
+ * 内部直接调用 [EndfieldButton]——全站按钮统一走同一套三重物理反馈实现，
+ * 不是两套平行的按钮逻辑，这里只是保留旧名字避免大面积改动调用点。
+ */
 @Composable
 fun SchoolHelpButton(
     text: String,
@@ -207,18 +220,61 @@ fun SchoolHelpButton(
     primary: Boolean = true,
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
+    EndfieldButton(text = text, onClick = onClick, modifier = modifier, primary = primary, accent = accent)
+}
+
+/**
+ * 统一的全局按钮组件——三重物理反馈：
+ * 1. 机械按压缩放：按下时 scaleX/Y = 0.96f 无回弹微缩，松开瞬间回弹。
+ * 2. 边框高亮反馈：按下态边框换成强调色。
+ * 3. 触觉微震反馈：按下时触发一次轻微震动。
+ * 时长遵循 [rememberScaledDuration]，系统开启"减少动态效果"时会被强制归零。
+ */
+@Composable
+fun EndfieldButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = true,
+    accent: Color = MaterialTheme.colorScheme.primary,
+) {
     val theme = LocalSchoolHelpTheme.current
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = tween(durationMillis = rememberScaledDuration(100), easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)),
+        label = "endfieldButtonPressScale",
+    )
     val bg = if (primary) accent else theme.borderStrong
     val fg = if (primary) theme.onAccentPrimary else theme.backgroundPaper
+    val borderColor = if (pressed) accent else Color.Transparent
     Box(
         modifier = modifier
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .clip(SchoolHelpShapes.cutMedium.asShape(density, allCorners = true))
             .background(bg)
-            .clickable(onClick = onClick)
+            .border(BorderStroke(1.5.dp, borderColor), SchoolHelpShapes.cutMedium.asShape(density, allCorners = true))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            )
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
-        Text(text = text, style = SchoolHelpType.headerLabelEn, color = fg)
+        Text(
+            text = text,
+            style = SchoolHelpType.headerLabelEn,
+            color = fg,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

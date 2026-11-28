@@ -52,7 +52,9 @@ fun AddEditCourseScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = modifier.fillMaxWidth().padding(20.dp)) {
-        SectionHeader(enLabel = "ADD COURSE", cnTitle = "新增课程")
+        // 眉标用完整来源路径（面包屑），标题复用触发按钮的文案"+ 新增"，
+        // 确保触发按钮和弹出的界面100%对应，不会让用户迷失来源。
+        SectionHeader(enLabel = "SCHEDULE > ADD COURSE", cnTitle = "+ 新增课程")
         Text("", modifier = Modifier.padding(top = 16.dp))
 
         OutlinedTextField(name, { name = it }, label = { Text("课程名称") }, modifier = Modifier.fillMaxWidth())
