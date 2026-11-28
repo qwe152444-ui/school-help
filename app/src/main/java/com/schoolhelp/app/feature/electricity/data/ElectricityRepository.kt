@@ -1,6 +1,7 @@
 package com.schoolhelp.app.feature.electricity.data
 
 import com.schoolhelp.app.core.common.TimeUtils
+import com.schoolhelp.app.core.common.DateBoundaries
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -18,6 +19,8 @@ class ElectricityRepository(
     companion object {
         /** 接口说明文档的建议节流窗口：不要高频轮询学校服务器。 */
         val MIN_REFRESH_INTERVAL_MILLIS = 30 * 60 * 1000L
+        /** 图表最大支持的时间范围——一次性拉够 30 天的数据，7/30 天切换不用重新查询。 */
+        const val CHART_MAX_RANGE_DAYS = 30
     }
 
     fun observeLatest(config: DormConfig): Flow<ElectricitySnapshotEntity?> =
@@ -25,6 +28,12 @@ class ElectricityRepository(
 
     fun observeHistory(config: DormConfig, limit: Int = 30): Flow<List<ElectricitySnapshotEntity>> =
         dao.observeHistory(config.buildingId, config.roomId, limit)
+
+    /** 给图表用的数据——固定拉最近 30 天窗口内的全部快照（升序），UI 层按需要的天数再切片展示。 */
+    fun observeChartHistory(config: DormConfig): Flow<List<ElectricitySnapshotEntity>> {
+        val sinceMillis = DateBoundaries.startOfTodayMillis() - (CHART_MAX_RANGE_DAYS - 1) * 24 * 60 * 60 * 1000L
+        return dao.observeSince(config.buildingId, config.roomId, sinceMillis)
+    }
 
     /**
      * @param force 忽略节流窗口强制刷新（例如用户下拉刷新的主动操作），

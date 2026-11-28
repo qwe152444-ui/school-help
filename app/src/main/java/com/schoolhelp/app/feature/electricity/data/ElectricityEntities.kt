@@ -46,6 +46,14 @@ interface ElectricityDao {
     )
     fun observeHistory(buildingId: String, roomId: String, limit: Int): Flow<List<ElectricitySnapshotEntity>>
 
+    /** 按时间范围取历史快照（升序），给图表用——固定条数的 limit 查询在用户手动多次查询的情况下
+     * 可能覆盖不到想要的天数范围，按时间窗口查询更稳妥。 */
+    @Query(
+        "SELECT * FROM electricity_snapshot WHERE buildingId = :buildingId AND roomId = :roomId " +
+            "AND fetchedAtMillis >= :sinceMillis ORDER BY fetchedAtMillis ASC",
+    )
+    fun observeSince(buildingId: String, roomId: String, sinceMillis: Long): Flow<List<ElectricitySnapshotEntity>>
+
     @Query(
         "SELECT * FROM electricity_snapshot WHERE buildingId = :buildingId AND roomId = :roomId " +
             "ORDER BY fetchedAtMillis DESC LIMIT 1",

@@ -6,16 +6,23 @@ import com.schoolhelp.app.feature.electricity.data.DormConfig
 import com.schoolhelp.app.feature.electricity.data.ElectricityConfigRepository
 import com.schoolhelp.app.feature.electricity.data.ElectricityRepository
 import com.schoolhelp.app.feature.electricity.data.ElectricitySnapshotEntity
+import com.schoolhelp.app.feature.electricity.data.ElectricityUsageCalculator
 import com.schoolhelp.app.feature.electricity.data.RefreshOutcome
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+enum class ChartRangeDays(val days: Int, val label: String) {
+    WEEK(7, "7 天"),
+    MONTH(30, "30 天"),
+}
+
+enum class ChartKind { TREND_LINE, DAILY_USAGE_BAR }
 
 data class ElectricityUiState(
     val dormConfig: DormConfig = DormConfig.EMPTY,
@@ -24,6 +31,10 @@ data class ElectricityUiState(
     val lowBalanceThreshold: Double = ElectricityConfigRepository.DEFAULT_LOW_BALANCE_THRESHOLD,
     val isRefreshing: Boolean = false,
     val lastMessage: String? = null,
+    val chartRange: ChartRangeDays = ChartRangeDays.WEEK,
+    val selectedChartKind: ChartKind = ChartKind.TREND_LINE,
+    val trendPoints: List<ElectricityUsageCalculator.BalancePoint> = emptyList(),
+    val dailyUsage: List<ElectricityUsageCalculator.DailyUsage> = emptyList(),
 ) {
     val isLowBalance: Boolean get() = (latest?.balanceYuan ?: Double.MAX_VALUE) < lowBalanceThreshold
 }
@@ -36,6 +47,8 @@ class ElectricityViewModel(
 
     private val _isRefreshing = MutableStateFlow(false)
     private val _lastMessage = MutableStateFlow<String?>(null)
+    private val _chartRange = MutableStateFlow(ChartRangeDays.WEEK)
+    private val _selectedChartKind = MutableStateFlow(ChartKind.TREND_LINE)
 
     val uiState: StateFlow<ElectricityUiState> = combine(
         configRepository.observeDormConfig(),
@@ -49,7 +62,15 @@ class ElectricityViewModel(
         combine(
             repository.observeLatest(config),
             repository.observeHistory(config),
-        ) { latest, history ->
+            repository.observeChartHistory(config),
+            _chartRange,
+            _selectedChartKind,
+        ) { latest, history, chartHistory, range, kind ->
+            val successfulPoints = chartHistory
+                .filter { it.isSuccess && it.balanceYuan != null }
+                .map { ElectricityUsageCalculator.BalancePoint(it.fetchedAtMillis, it.balanceYuan!!) }
+            val now = System.currentTimeMillis()
+
             ElectricityUiState(
                 dormConfig = config,
                 latest = latest,
@@ -57,6 +78,10 @@ class ElectricityViewModel(
                 lowBalanceThreshold = threshold,
                 isRefreshing = refreshing,
                 lastMessage = message,
+                chartRange = range,
+                selectedChartKind = kind,
+                trendPoints = ElectricityUsageCalculator.filterLastNDays(successfulPoints, range.days, now),
+                dailyUsage = ElectricityUsageCalculator.computeDailyUsage(successfulPoints, range.days, now),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ElectricityUiState())
@@ -80,5 +105,13 @@ class ElectricityViewModel(
             }
             _isRefreshing.value = false
         }
+    }
+
+    fun setChartRange(range: ChartRangeDays) {
+        _chartRange.value = range
+    }
+
+    fun setChartKind(kind: ChartKind) {
+        _selectedChartKind.value = kind
     }
 }
