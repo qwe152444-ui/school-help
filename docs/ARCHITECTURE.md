@@ -145,10 +145,18 @@ DataStore 键集中在 `core/datastore/PrefKeys.kt`：宿舍楼栋 / 房间、�
 
 1. `actions/checkout` 拉取代码；
 2. `actions/setup-java` 安装 Temurin JDK 17；
-3. `android-actions/setup-android` 安装 Android SDK 并补齐 Platform 34 / Build-Tools 34；
+3. `android-actions/setup-android` 安装 Android SDK，并补齐 Platform 34 / Build-Tools 34；
 4. `gradle/actions/setup-gradle` 提供 Gradle 缓存，执行 `./gradlew assembleDebug`；
 5. 产物重命名为 `SchoolHelp-<tag>.apk`；
 6. `softprops/action-gh-release` 创建对应版本的 Release 并上传 APK 附件。
+
+两处 CI 专属适配，改动流水线时不要删掉：
+
+- `setup-android` 的 `packages` 默认值含 `tools`，该包已从 Google 仓库下架，沿用默认值会让
+  这一步直接失败，因此显式指定为 `platform-tools platforms;android-34 build-tools;34.0.0`。
+- `settings.gradle.kts` 为本地开发优先配置了国内 Maven 镜像，海外 runner 访问这些镜像会失败
+  并导致插件解析不到。构建命令通过 `--init-script .github/ci-init.gradle` 在 CI 中把仓库
+  替换为 google / mavenCentral / gradlePluginPortal，项目自身的构建脚本保持不变。
 
 应用内「关于 → 检查更新」读取同一仓库的 `releases/latest`，用 `VersionComparator`
 比较 tag 与 `BuildConfig.VERSION_NAME`，只提示新版本并跳转 Release 页面，
